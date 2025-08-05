@@ -23,6 +23,9 @@
 					<el-input type="password" v-model="registerForm.confirmPassword" autocomplete="off"
 						placeholder="确认密码"></el-input>
 				</el-form-item>
+				<el-form-item label="验证码" prop="captcha">
+					<captcha ref="captcha" @validate="handleCaptchaValidate" />
+				</el-form-item>
 				<el-form-item>
 					<el-button type="primary" @click="submitForm('registerForm')">注册</el-button>
 					<el-button @click="resetForm('registerForm')">清空</el-button>
@@ -38,10 +41,13 @@
 
 <script>
 import Icp from '../components/common/Icp.vue'
+import Captcha from '../components/common/Captcha.vue'
+
 export default {
-	name: "login",
+	name: "register",
 	components: {
-		Icp
+		Icp,
+		Captcha
 	},
 	data() {
 		var checkUserName = (rule, value, callback) => {
@@ -73,14 +79,23 @@ export default {
 			callback();
 		};
 
+		var checkCaptcha = (rule, value, callback) => {
+			if (!this.captchaValid) {
+				callback(new Error('请输入正确的验证码'));
+			} else {
+				callback();
+			}
+		};
 
 		return {
 			registerForm: {
 				userName: '',
 				nickName: '',
 				password: '',
-				confirmPassword: ''
+				confirmPassword: '',
+				captcha: ''
 			},
+			captchaValid: false,
 			rules: {
 				userName: [{
 					validator: checkUserName,
@@ -97,12 +112,27 @@ export default {
 				confirmPassword: [{
 					validator: checkConfirmPassword,
 					trigger: 'blur'
+				}],
+				captcha: [{
+					validator: checkCaptcha,
+					trigger: 'blur'
 				}]
 			}
 		};
 	},
 	methods: {
+		handleCaptchaValidate(result) {
+			this.captchaValid = result.isValid;
+			this.registerForm.captcha = result.code;
+		},
 		submitForm(formName) {
+			// 先验证验证码
+			const captchaResult = this.$refs.captcha.getValidationResult();
+			if (!captchaResult) {
+				this.$message.error('请输入正确的验证码');
+				return;
+			}
+			
 			this.$refs[formName].validate((valid) => {
 				if (valid) {
 					this.$http({
@@ -112,12 +142,20 @@ export default {
 					})
 						.then((data) => {
 							this.$message.success("注册成功!");
+							// 注册成功后跳转到登录页面
+							this.$router.push("/login");
 						})
+						.catch((error) => {
+							// 注册失败时刷新验证码
+							this.$refs.captcha.refreshCaptcha();
+						});
 				}
 			});
 		},
 		resetForm(formName) {
 			this.$refs[formName].resetFields();
+			this.$refs.captcha.reset();
+			this.captchaValid = false;
 		}
 	}
 }
@@ -135,7 +173,7 @@ export default {
 
 	.web-ruleForm {
 		width: 500px;
-		height: 450px;
+		height: 520px;
 		padding: 20px;
 		background: white;
 		opacity: 0.9;
