@@ -3,6 +3,7 @@ import VueRouter from 'vue-router'
 import Login from '../view/Login'
 import Register from '../view/Register'
 import Home from '../view/Home'
+import Demo from '../view/Demo'
 // 安装路由
 Vue.use(VueRouter);
 
@@ -21,6 +22,11 @@ export default new VueRouter({
     name: "Register",
     path: '/register',
     component: Register
+  },
+  {
+    name: "Demo",
+    path: '/demo',
+    component: Demo
   },
   {
     name: "Home",

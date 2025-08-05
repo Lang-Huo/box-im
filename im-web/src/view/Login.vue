@@ -18,6 +18,9 @@
 					<el-input type="password" v-model="loginForm.password" autocomplete="off"
 						placeholder="密码"></el-input>
 				</el-form-item>
+				<el-form-item label="验证码" prop="captcha">
+					<captcha ref="captcha" @validate="handleCaptchaValidate" />
+				</el-form-item>
 				<el-form-item>
 					<el-button type="primary" @click="submitForm('loginForm')">登录</el-button>
 					<el-button @click="resetForm('loginForm')">清空</el-button>
@@ -33,10 +36,13 @@
 
 <script>
 import Icp from '../components/common/Icp.vue'
+import Captcha from '../components/common/Captcha.vue'
+
 export default {
 	name: "login",
 	components: {
-		Icp
+		Icp,
+		Captcha
 	},
 	data() {
 		var checkUsername = (rule, value, callback) => {
@@ -52,12 +58,21 @@ export default {
 			callback();
 
 		};
+		var checkCaptcha = (rule, value, callback) => {
+			if (!this.captchaValid) {
+				callback(new Error('请输入正确的验证码'));
+			} else {
+				callback();
+			}
+		};
 		return {
 			loginForm: {
 				terminal: this.$enums.TERMINAL_TYPE.WEB,
 				userName: '',
-				password: ''
+				password: '',
+				captcha: ''
 			},
+			captchaValid: false,
 			rules: {
 				userName: [{
 					validator: checkUsername,
@@ -66,12 +81,27 @@ export default {
 				password: [{
 					validator: checkPassword,
 					trigger: 'blur'
+				}],
+				captcha: [{
+					validator: checkCaptcha,
+					trigger: 'blur'
 				}]
 			}
 		};
 	},
 	methods: {
+		handleCaptchaValidate(result) {
+			this.captchaValid = result.isValid;
+			this.loginForm.captcha = result.code;
+		},
 		submitForm(formName) {
+			// 先验证验证码
+			const captchaResult = this.$refs.captcha.getValidationResult();
+			if (!captchaResult) {
+				this.$message.error('请输入正确的验证码');
+				return;
+			}
+			
 			this.$refs[formName].validate((valid) => {
 				if (valid) {
 					this.$http({
@@ -89,12 +119,17 @@ export default {
 							this.$message.success("登录成功");
 							this.$router.push("/home/chat");
 						})
-
+						.catch((error) => {
+							// 登录失败时刷新验证码
+							this.$refs.captcha.refreshCaptcha();
+						});
 				}
 			});
 		},
 		resetForm(formName) {
 			this.$refs[formName].resetFields();
+			this.$refs.captcha.reset();
+			this.captchaValid = false;
 		},
 		getCookie(name) {
 			let reg = new RegExp("(^| )" + name + "=([^;]*)(;|$)");
@@ -134,7 +169,7 @@ export default {
 		padding: 10%;
 
 		.login-form {
-			height: 340px;
+			height: 420px;
 			width: 400px;
 			padding: 30px;
 			background: white;
